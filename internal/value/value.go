@@ -354,17 +354,45 @@ func compareNumeric(a, b Value) int {
 	if a.Kind == KDecimal || b.Kind == KDecimal {
 		return a.asDecimal().Cmp(b.asDecimal())
 	}
-	if a.Kind == KInt && a.I < 0 {
-		return -1
+	// Signed/signed and unsigned/unsigned compare directly; mixed signs need
+	// care because converting a negative int to uint64 wraps.
+	if a.Kind == KInt && b.Kind == KInt {
+		switch {
+		case a.I < b.I:
+			return -1
+		case a.I > b.I:
+			return 1
+		default:
+			return 0
+		}
 	}
-	if b.Kind == KInt && b.I < 0 {
+	if a.Kind == KUint && b.Kind == KUint {
+		switch {
+		case a.U < b.U:
+			return -1
+		case a.U > b.U:
+			return 1
+		default:
+			return 0
+		}
+	}
+	if a.Kind == KInt {
+		if a.I < 0 {
+			return -1
+		}
+		return compareUint64(uint64(a.I), b.U)
+	}
+	if b.I < 0 {
 		return 1
 	}
-	au, bu := a.Uint(), b.Uint()
+	return compareUint64(a.U, uint64(b.I))
+}
+
+func compareUint64(a, b uint64) int {
 	switch {
-	case au < bu:
+	case a < b:
 		return -1
-	case au > bu:
+	case a > b:
 		return 1
 	default:
 		return 0
